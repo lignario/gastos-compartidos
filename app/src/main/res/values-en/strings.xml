@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+    <string name="undo">Undo</string>
+    <string name="entry_deleted">Entry deleted</string>
+    <string name="task_deleted">Activity deleted</string>
+    <string name="note_deleted">Note deleted</string>
+    <string name="deletion_failed">Could not delete or restore the item. Check your connection and try again.</string>
     <string name="app_name">Shared Expenses</string><string name="back">Back</string><string name="save">Save</string><string name="cancel">Cancel</string><string name="close">Close</string><string name="delete">Delete</string><string name="edit">Edit</string><string name="rename">Rename</string><string name="add">Add</string><string name="accept">OK</string><string name="create">Create</string><string name="join">Join</string><string name="register">Record</string><string name="name">Name</string><string name="amount">Amount</string><string name="currency">Currency</string><string name="language">Language</string><string name="language_spanish">Español</string><string name="language_english">English</string><string name="language_portuguese">Português</string><string name="change_language">Change language</string><string name="version_format">version %1$s</string>
     <string name="expenses">Expenses</string><string name="activities">Activities</string><string name="notes">Notes</string><string name="balances">Balances</string><string name="totals">Totals</string><string name="my_groups">My groups</string><string name="sign_out">Sign out</string><string name="new_group">New group</string><string name="new_agenda">New agenda</string><string name="new_notebook">New notebook</string><string name="no_groups">You don’t have any groups yet</string><string name="no_agendas">You don’t have any activity agendas yet</string><string name="no_notebooks">You don’t have any notebooks yet</string><string name="create_or_join">Create one or join with a code</string><string name="create_agenda_or_join">Create one (e.g. “House chores”) or join with a code</string><string name="create_notebook_or_join">Create one (e.g. “House notes”) or join with a code</string><string name="join_with_code">Join with a code</string><string name="new_expense_group">New expense group</string><string name="group_name_hint">Name (e.g. Trip to Rome)</string><string name="main_currency">Main currency</string><string name="new_notes_notebook">New notes notebook</string><string name="agenda_name_hint">Name (e.g. House chores)</string><string name="notebook_name_hint">Name (e.g. House notes)</string><string name="additional_people_hint">Other people (comma-separated)</string><string name="creator_included_hint">You are included automatically. You can invite everyone else with the share button.</string><string name="invitation_code">Invitation code</string><string name="delete_group_title">Delete “%1$s”</string><string name="delete_group_message">The group and all its data will be deleted for every member. This can’t be undone. Continue?</string>
     <plurals name="people_count"><item quantity="one">%1$d person</item><item quantity="other">%1$d people</item></plurals><string name="group_kind_agenda">%1$s · agenda</string><string name="group_kind_notes">%1$s · notes</string><string name="group_kind_expenses">%1$s · %2$s</string>
@@ -21,4 +28,60 @@
     <string name="support">Help and contact</string>
     <string name="deletion_subject">Delete Gastos Compartidos account</string>
     <string name="deletion_email_body">Please delete my Gastos Compartidos account and associated personal data.\nAccount email: %1$s\nIdentifier: %2$s\nPlease confirm the procedure.</string>
+    <string name="community_rules_title">Community guidelines</string>
+    <string name="community_rules_loading">Checking the community guidelines…</string>
+    <string name="community_rules_intro">Before sharing content, accept these guidelines for using Shared Expenses.</string>
+    <string name="community_rules_prohibited">Do not post illegal content, threats, harassment, hate or discrimination, sexual content, other people’s private information, or material that violates rights or Google Play policies.</string>
+    <string name="community_rules_moderation">You can report expenses, notes, activities, or people from a group. The group creator reviews reports and can hide reported text or block someone from that group. Expense amounts and history are preserved; blocking someone does not delete their previous data. Blocks can be reversed from the moderation screen.</string>
+    <string name="community_rules_privacy">Reports are stored in Firebase and can only be viewed by the group creator. Also see the Privacy Policy.</string>
+    <string name="community_rules_checkbox">I have read and accept the community guidelines.</string>
+    <string name="community_rules_accept">Accept and continue</string>
+    <string name="community_rules_decline">Decline and sign out</string>
+    <string name="community_rules_retry">Retry connection</string>
+    <string name="community_rules_check_failed">We couldn’t check the guidelines. Check your connection and try again.</string>
+    <string name="community_rules_save_failed">We couldn’t save your acceptance. Check your connection and try again.</string>
+    <string name="report_title">Report</string>
+    <string name="report_choose_target">What would you like to report?</string>
+    <string name="report_no_targets">There is no content or other person in this group to report yet.</string>
+    <string name="report_details_optional">Details (optional)</string>
+    <string name="report_admin_notice">Only the group creator can see this report and review it.</string>
+    <string name="report_send">Send report</string>
+    <string name="report_reason_inappropriate">Inappropriate content</string>
+    <string name="report_reason_harassment">Harassment or abusive behavior</string>
+    <string name="report_reason_personal_info">Private or personal information</string>
+    <string name="report_reason_other">Other reason</string>
+    <string name="report_target_expense">Expense: %1$s</string>
+    <string name="report_target_payment">Payment: %1$s → %2$s</string>
+    <string name="report_target_note">Note: %1$s</string>
+    <string name="report_target_activity">Activity: %1$s</string>
+    <string name="report_target_member">Person: %1$s</string>
+    <string name="moderation_title">Moderation</string>
+    <string name="moderation_no_reports">There are no pending reports.</string>
+    <string name="reported_by">Reported by %1$s</string>
+    <string name="hide_reported_content">Hide text</string>
+    <string name="dismiss_report">Dismiss</string>
+    <string name="moderated_content_hidden">Text hidden by moderation</string>
+    <string name="block_member">Block person</string>
+    <string name="block_member_confirmation">%1$s will lose access to this group. Their history will be kept, and you can unblock them later.</string>
+    <string name="blocked_members_title">Blocked people</string>
+    <string name="unblock_member">Unblock</string>
+    <string name="unblock_member_confirmation">Unblock %1$s and restore their group access?</string>
+    <string name="moderation_error_title">Could not complete the action</string>
+    <string name="remove_person">Remove person</string>
+    <string name="remove_person_confirmation">Remove %1$s from this group? This is allowed only if they have no linked expenses, activities, notes, or reports. This cannot be undone.</string>
+    <string name="remove_person_error_title">Could not remove person</string>
+    <string name="remove_person_has_history">This person has linked records. They cannot be removed without losing history.</string>
+    <string name="remove_person_linked_account">This person is linked to an account and cannot be removed here.</string>
+    <string name="remove_person_not_admin">Only the group creator can remove people.</string>
+    <string name="remove_person_not_found">This person is no longer in the group.</string>
+    <string name="remove_person_failed">Could not verify or remove this person. Check your connection and try again.</string>
+    <string name="guest_people_hint_all">People without an account can choose their name when they join with the group code.</string>
+    <string name="forgot_password">Forgot your password?</string>
+    <string name="password_reset_title">Reset password</string>
+    <string name="password_reset_instructions">Enter your account email. If it has a password, you’ll receive a link to create a new one.</string>
+    <string name="password_reset_invalid_email">Enter a valid email address.</string>
+    <string name="password_reset_send">Send link</string>
+    <string name="password_reset_sent">If an account with a password exists for that email, you’ll receive a link. Check your spam folder too.</string>
+    <string name="password_reset_failed">Couldn’t request the link. Check your connection and try again.</string>
+    <string name="more_options">More options</string>
 </resources>

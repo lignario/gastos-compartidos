@@ -16,11 +16,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -29,12 +32,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gastos.compartidos.data.AuthRepository
@@ -60,6 +69,7 @@ import com.gastos.compartidos.data.GroupTotals
 import com.gastos.compartidos.data.HouseTask
 import com.gastos.compartidos.data.Note
 import com.gastos.compartidos.data.MemberBalance
+import com.gastos.compartidos.data.PersonRemovalResult
 import com.gastos.compartidos.domain.BalanceCalculator
 import kotlinx.coroutines.launch
 import com.gastos.compartidos.ui.common.CurrencyDropdown
@@ -91,52 +101,119 @@ fun GroupDetailScreen(
     var showAddNote by rememberSaveable { mutableStateOf(false) }
     var noteToEdit by remember { mutableStateOf<Note?>(null) }
     val notes by viewModel.notes.collectAsState()
+    val reports by viewModel.reports.collectAsState()
+    val moderationError by viewModel.moderationError.collectAsState()
+    val personRemovalResult by viewModel.personRemovalResult.collectAsState()
+    val deletionError by viewModel.deletionError.collectAsState()
+    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showModeration by rememberSaveable { mutableStateOf(false) }
+    var menuExpanded by rememberSaveable { mutableStateOf(false) }
     val isAgenda = group?.type == GroupType.ACTIVITIES
     val isNotes = group?.type == GroupType.NOTES
     // Cotizaciones por moneda para convertir saldos a la moneda base.
     val rateInputs = remember { mutableStateMapOf<String, String>() }
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+    val undoLabel = stringResource(R.string.undo)
+    val entryDeletedMessage = stringResource(R.string.entry_deleted)
+    val taskDeletedMessage = stringResource(R.string.task_deleted)
+    val noteDeletedMessage = stringResource(R.string.note_deleted)
+    val deletionErrorMessage = stringResource(R.string.deletion_failed)
+
+    LaunchedEffect(deletionError) {
+        if (deletionError) {
+            viewModel.clearDeletionError()
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(deletionErrorMessage)
+        }
+    }
+
+    fun offerUndo(message: String, restore: () -> Unit) {
+        snackbarScope.launch {
+            if (snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = undoLabel,
+                    duration = SnackbarDuration.Long,
+                ) == SnackbarResult.ActionPerformed
+            ) restore()
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(group?.name ?: "") },
+                title = {
+                    Text(
+                        text = group?.name.orEmpty(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showRenameGroup = true }) {
-                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.rename_group))
-                    }
-                    IconButton(onClick = { showPeople = true }) {
-                        Icon(Icons.Default.Person, contentDescription = stringResource(R.string.people))
-                    }
-                    IconButton(onClick = {
-                        val g = group ?: return@IconButton
-                        val link = "https://lignario.github.io/join?code=${g.inviteCode}"
-                        val sendIntent = android.content.Intent().apply {
-                            action = android.content.Intent.ACTION_SEND
-                            putExtra(
-                                android.content.Intent.EXTRA_TEXT,
-                                context.getString(
-                                    when (g.type) {
-                                        GroupType.ACTIVITIES -> R.string.invite_agenda_text
-                                        GroupType.NOTES -> R.string.invite_notes_text
-                                        else -> R.string.invite_expense_text
-                                    },
-                                    g.name,
-                                    link,
-                                ),
-                            )
-                            type = "text/plain"
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
                         }
-                        context.startActivity(
-                            android.content.Intent.createChooser(sendIntent, context.getString(R.string.invite_group))
-                        )
-                    }) {
-                        Icon(Icons.Default.Share, contentDescription = stringResource(R.string.invite))
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.rename_group)) },
+                                onClick = { menuExpanded = false; showRenameGroup = true },
+                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.people)) },
+                                onClick = { menuExpanded = false; showPeople = true },
+                                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.invite)) },
+                                onClick = {
+                                    menuExpanded = false
+                                    val g = group ?: return@DropdownMenuItem
+                                    val link = "https://lignario.github.io/join?code=${g.inviteCode}"
+                                    val sendIntent = android.content.Intent().apply {
+                                        action = android.content.Intent.ACTION_SEND
+                                        putExtra(
+                                            android.content.Intent.EXTRA_TEXT,
+                                            context.getString(
+                                                when (g.type) {
+                                                    GroupType.ACTIVITIES -> R.string.invite_agenda_text
+                                                    GroupType.NOTES -> R.string.invite_notes_text
+                                                    else -> R.string.invite_expense_text
+                                                },
+                                                g.name,
+                                                link,
+                                            ),
+                                        )
+                                        type = "text/plain"
+                                    }
+                                    context.startActivity(
+                                        android.content.Intent.createChooser(sendIntent, context.getString(R.string.invite_group))
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.report_title)) },
+                                onClick = { menuExpanded = false; showReport = true },
+                            )
+                            if (group?.isAdmin(AuthRepository.currentUser?.uid.orEmpty()) == true) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.moderation_title)) },
+                                    onClick = { menuExpanded = false; showModeration = true },
+                                )
+                            }
+                        }
                     }
                 },
             )
@@ -172,7 +249,12 @@ fun GroupDetailScreen(
                     notes = notes,
                     group = group,
                     onOpen = { noteToEdit = it },
-                    onDelete = viewModel::deleteNote,
+                    onDelete = { id ->
+                        notes.firstOrNull { it.id == id }?.let { note ->
+                            viewModel.deleteNote(id)
+                            offerUndo(noteDeletedMessage) { viewModel.restoreNote(note) }
+                        }
+                    },
                 )
             } else if (isAgenda) {
                 // Las agendas de actividades solo tienen el calendario.
@@ -180,7 +262,12 @@ fun GroupDetailScreen(
                     tasks = tasks,
                     group = group,
                     onComplete = viewModel::completeTask,
-                    onDelete = viewModel::deleteTask,
+                    onDelete = { id ->
+                        tasks.firstOrNull { it.id == id }?.let { task ->
+                            viewModel.deleteTask(id)
+                            offerUndo(taskDeletedMessage) { viewModel.restoreTask(task) }
+                        }
+                    },
                     onEdit = { taskToEdit = it },
                 )
             } else {
@@ -193,7 +280,12 @@ fun GroupDetailScreen(
                     0 -> EntriesTab(
                         entries = entries,
                         group = group,
-                        onDelete = viewModel::deleteEntry,
+                        onDelete = { id ->
+                            entries.firstOrNull { it.id == id }?.let { entry ->
+                                viewModel.deleteEntry(id)
+                                offerUndo(entryDeletedMessage) { viewModel.restoreEntry(entry) }
+                            }
+                        },
                         onEdit = onEditExpense,
                     )
                     1 -> BalancesTab(
@@ -214,6 +306,60 @@ fun GroupDetailScreen(
     }
 
     val g = group
+    if (showReport && g != null) {
+        val currentUid = AuthRepository.currentUser?.uid.orEmpty()
+        val currentMemberId = g.memberIdOf(currentUid)
+        val targets = buildList {
+            entries.forEach { entry ->
+                val label = if (entry.type == EntryType.PAYMENT) {
+                    stringResource(R.string.report_target_payment, g.memberNames[entry.paidBy].orEmpty(), g.memberNames[entry.paidTo].orEmpty())
+                } else {
+                    stringResource(R.string.report_target_expense, entry.description.ifBlank { entry.id.take(8) })
+                }
+                add(ReportTarget("entries", entry.id, label))
+            }
+            notes.forEach { note ->
+                add(ReportTarget("notes", note.id, stringResource(R.string.report_target_note, note.title.ifBlank { note.id.take(8) })))
+            }
+            tasks.forEach { task ->
+                add(ReportTarget("tasks", task.id, stringResource(R.string.report_target_activity, task.title.ifBlank { task.id.take(8) })))
+            }
+            g.memberNames.forEach { (memberId, name) ->
+                if (memberId != currentMemberId) {
+                    add(ReportTarget("members", memberId, stringResource(R.string.report_target_member, name)))
+                }
+            }
+        }
+        SubmitReportDialog(
+            targets = targets,
+            onDismiss = { showReport = false },
+            onSubmit = { target, reason, details ->
+                viewModel.submitReport(target.collection, target.id, target.label, reason, details)
+                showReport = false
+            },
+        )
+    }
+    if (showModeration && g != null && g.isAdmin(AuthRepository.currentUser?.uid.orEmpty())) {
+        ModerationInboxDialog(
+            reports = reports,
+            group = g,
+            onDismiss = { showModeration = false },
+            onHideContent = viewModel::hideReportedContent,
+            onBlockMember = viewModel::blockReportedMember,
+            onDismissReport = viewModel::dismissReport,
+            onUnblockMember = viewModel::unblockMember,
+        )
+    }
+    moderationError?.let { message ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearModerationError,
+            title = { Text(stringResource(R.string.moderation_error_title)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = viewModel::clearModerationError) { Text(stringResource(R.string.close)) }
+            },
+        )
+    }
     if (showSettleUp && g != null) {
         SettleUpDialog(
             group = g,
@@ -230,6 +376,24 @@ fun GroupDetailScreen(
             onDismiss = { showPeople = false },
             onAddPerson = viewModel::addPerson,
             onRenamePerson = viewModel::renamePerson,
+            onRemovePerson = viewModel::removePerson,
+        )
+    }
+    personRemovalResult?.let { result ->
+        val message = when (result) {
+            PersonRemovalResult.HAS_HISTORY -> R.string.remove_person_has_history
+            PersonRemovalResult.LINKED_ACCOUNT -> R.string.remove_person_linked_account
+            PersonRemovalResult.NOT_ADMIN -> R.string.remove_person_not_admin
+            PersonRemovalResult.NOT_FOUND -> R.string.remove_person_not_found
+            else -> R.string.remove_person_failed
+        }
+        AlertDialog(
+            onDismissRequest = viewModel::clearPersonRemovalResult,
+            title = { Text(stringResource(R.string.remove_person_error_title)) },
+            text = { Text(stringResource(message)) },
+            confirmButton = {
+                TextButton(onClick = viewModel::clearPersonRemovalResult) { Text(stringResource(R.string.close)) }
+            },
         )
     }
     if (showAddNote || noteToEdit != null) {
@@ -369,10 +533,13 @@ private fun PeopleDialog(
     onDismiss: () -> Unit,
     onAddPerson: (String) -> Unit,
     onRenamePerson: (memberId: String, name: String) -> Unit,
+    onRemovePerson: (memberId: String) -> Unit,
 ) {
     var newName by rememberSaveable { mutableStateOf("") }
     // memberId de la persona que se está renombrando, o null.
     var personToRename by rememberSaveable { mutableStateOf<String?>(null) }
+    var personToRemove by rememberSaveable { mutableStateOf<String?>(null) }
+    val isAdmin = group.isAdmin(AuthRepository.currentUser?.uid.orEmpty())
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -399,6 +566,15 @@ private fun PeopleDialog(
                                 tint = MaterialTheme.colorScheme.outline,
                             )
                         }
+                        if (isAdmin && memberId !in group.memberClaims) {
+                            IconButton(onClick = { personToRemove = memberId }) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.remove_person),
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
                     }
                 }
                 Row(
@@ -424,7 +600,7 @@ private fun PeopleDialog(
                     }
                 }
                 Text(
-                    stringResource(R.string.guest_people_hint),
+                    stringResource(R.string.guest_people_hint_all),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline,
                     modifier = Modifier.padding(top = 8.dp),
@@ -445,6 +621,24 @@ private fun PeopleDialog(
             onConfirm = {
                 onRenamePerson(memberId, it)
                 personToRename = null
+            },
+        )
+    }
+    personToRemove?.let { memberId ->
+        AlertDialog(
+            onDismissRequest = { personToRemove = null },
+            title = { Text(stringResource(R.string.remove_person)) },
+            text = {
+                Text(stringResource(R.string.remove_person_confirmation, group.memberNames[memberId].orEmpty()))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRemovePerson(memberId)
+                    personToRemove = null
+                }) { Text(stringResource(R.string.remove_person), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { personToRemove = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -522,7 +716,11 @@ private fun EntryCard(
                         color = MaterialTheme.colorScheme.tertiary,
                     )
                 } else {
-                    Text(entry.description, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        if (entry.moderationHidden) stringResource(R.string.moderated_content_hidden)
+                        else entry.description,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
                     Text(
                         stringResource(R.string.paid_by_count, memberName(entry.paidBy), entry.participants.size),
                         style = MaterialTheme.typography.bodySmall,

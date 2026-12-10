@@ -1,5 +1,6 @@
 package com.gastos.compartidos.ui.auth
 
+import android.util.Patterns
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,16 +11,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -30,6 +38,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gastos.compartidos.data.AuthRepository
 import com.gastos.compartidos.R
@@ -41,8 +50,14 @@ fun AuthScreen(onLoggedIn: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var loading by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var resetDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var resetEmail by rememberSaveable { mutableStateOf("") }
+    var resetLoading by remember { mutableStateOf(false) }
+    var resetError by remember { mutableStateOf<String?>(null) }
+    var resetConfirmation by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -89,10 +104,42 @@ fun AuthScreen(onLoggedIn: () -> Unit) {
             onValueChange = { password = it },
             label = { Text(stringResource(R.string.password)) },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Icon(
+                        imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = stringResource(
+                            if (passwordVisible) R.string.hide_password else R.string.show_password,
+                        ),
+                    )
+                }
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
+
+        if (!isRegister) {
+            TextButton(
+                onClick = {
+                    resetEmail = email.trim()
+                    resetError = null
+                    resetDialogOpen = true
+                },
+                enabled = !loading,
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text(stringResource(R.string.forgot_password))
+            }
+        }
+
+        if (resetConfirmation && !isRegister) {
+            Text(
+                stringResource(R.string.password_reset_sent),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
 
         error?.let {
             Text(
@@ -139,7 +186,7 @@ fun AuthScreen(onLoggedIn: () -> Unit) {
             }
         }
 
-        TextButton(onClick = { isRegister = !isRegister; error = null }) {
+        TextButton(onClick = { isRegister = !isRegister; error = null; resetConfirmation = false }) {
             Text(
                 if (isRegister) stringResource(R.string.already_have_account)
                 else stringResource(R.string.no_account)
@@ -170,6 +217,72 @@ fun AuthScreen(onLoggedIn: () -> Unit) {
         ) {
             Text(stringResource(R.string.continue_with_google))
         }
+    }
+
+    if (resetDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!resetLoading) resetDialogOpen = false },
+            title = { Text(stringResource(R.string.password_reset_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.password_reset_instructions))
+                    OutlinedTextField(
+                        value = resetEmail,
+                        onValueChange = { resetEmail = it; resetError = null },
+                        label = { Text(stringResource(R.string.email)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        enabled = !resetLoading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                    )
+                    resetError?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val address = resetEmail.trim()
+                        if (!Patterns.EMAIL_ADDRESS.matcher(address).matches()) {
+                            resetError = context.getString(R.string.password_reset_invalid_email)
+                            return@TextButton
+                        }
+                        resetLoading = true
+                        resetError = null
+                        scope.launch {
+                            try {
+                                AuthRepository.sendPasswordResetEmail(address)
+                                resetDialogOpen = false
+                                resetConfirmation = true
+                            } catch (_: Exception) {
+                                resetError = context.getString(R.string.password_reset_failed)
+                            } finally {
+                                resetLoading = false
+                            }
+                        }
+                    },
+                    enabled = !resetLoading,
+                ) {
+                    Text(stringResource(R.string.password_reset_send))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { resetDialogOpen = false },
+                    enabled = !resetLoading,
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 

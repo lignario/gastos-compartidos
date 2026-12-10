@@ -9,18 +9,30 @@ import com.gastos.compartidos.data.GroupRepository
 import com.gastos.compartidos.data.GroupTotals
 import com.gastos.compartidos.data.HouseTask
 import com.gastos.compartidos.data.MemberBalance
+import com.gastos.compartidos.data.ModerationReport
 import com.gastos.compartidos.data.Note
+import com.gastos.compartidos.data.PersonRemovalResult
 import com.gastos.compartidos.domain.BalanceCalculator
 import com.google.firebase.Timestamp
 import java.util.Date
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class GroupDetailViewModel(private val groupId: String) : ViewModel() {
+
+    val moderationError = MutableStateFlow<String?>(null)
+    val personRemovalResult = MutableStateFlow<PersonRemovalResult?>(null)
+    val deletionError = MutableStateFlow(false)
+
+    fun clearDeletionError() { deletionError.value = false }
 
     val group: StateFlow<Group?> = GroupRepository.observeGroup(groupId)
         .catch { emit(null) }
@@ -54,6 +66,63 @@ class GroupDetailViewModel(private val groupId: String) : ViewModel() {
         .catch { emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val reports: StateFlow<List<ModerationReport>> = group
+        .flatMapLatest { currentGroup ->
+            val uid = AuthRepository.currentUser?.uid.orEmpty()
+            if (currentGroup?.isAdmin(uid) == true) GroupRepository.observeReports(groupId)
+            else flowOf(emptyList())
+        }
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun submitReport(
+        targetCollection: String,
+        targetId: String,
+        targetLabel: String,
+        reason: String,
+        details: String,
+    ) {
+        val uid = AuthRepository.currentUser?.uid ?: return
+        val memberId = group.value?.memberIdOf(uid) ?: return
+        viewModelScope.launch {
+            runModerationAction {
+                GroupRepository.submitReport(
+                    groupId, memberId, targetCollection, targetId, targetLabel, reason, details,
+                )
+            }
+        }
+    }
+
+    fun hideReportedContent(report: ModerationReport) {
+        viewModelScope.launch { runModerationAction { GroupRepository.hideReportedContent(groupId, report) } }
+    }
+
+    fun blockReportedMember(report: ModerationReport) {
+        viewModelScope.launch { runModerationAction { GroupRepository.blockReportedMember(groupId, report) } }
+    }
+
+    fun dismissReport(report: ModerationReport) {
+        viewModelScope.launch { runModerationAction { GroupRepository.dismissReport(groupId, report.id) } }
+    }
+
+    fun unblockMember(memberId: String) {
+        viewModelScope.launch { runModerationAction { GroupRepository.unblockMember(groupId, memberId) } }
+    }
+
+    fun clearModerationError() {
+        moderationError.value = null
+    }
+
+    private suspend fun runModerationAction(action: suspend () -> Unit) {
+        try {
+            action()
+            moderationError.value = null
+        } catch (error: Exception) {
+            moderationError.value = error.localizedMessage ?: "Could not complete the moderation action."
+        }
+    }
+
     fun addNote(title: String, content: String) {
         val uid = AuthRepository.currentUser?.uid
         val memberId = uid?.let { group.value?.memberIdOf(it) }.orEmpty()
@@ -79,7 +148,15 @@ class GroupDetailViewModel(private val groupId: String) : ViewModel() {
             try {
                 GroupRepository.deleteNote(groupId, noteId)
             } catch (_: Exception) {
+                deletionError.value = true
             }
+        }
+    }
+
+    fun restoreNote(note: Note) {
+        viewModelScope.launch {
+            try { GroupRepository.restoreNote(groupId, note) }
+            catch (_: Exception) { deletionError.value = true }
         }
     }
 
@@ -143,7 +220,15 @@ class GroupDetailViewModel(private val groupId: String) : ViewModel() {
             try {
                 GroupRepository.deleteTask(groupId, taskId)
             } catch (_: Exception) {
+                deletionError.value = true
             }
+        }
+    }
+
+    fun restoreTask(task: HouseTask) {
+        viewModelScope.launch {
+            try { GroupRepository.restoreTask(groupId, task) }
+            catch (_: Exception) { deletionError.value = true }
         }
     }
 
@@ -174,6 +259,21 @@ class GroupDetailViewModel(private val groupId: String) : ViewModel() {
         }
     }
 
+    fun removePerson(memberId: String) {
+        viewModelScope.launch {
+            val result = try {
+                GroupRepository.removePerson(groupId, memberId)
+            } catch (_: Exception) {
+                PersonRemovalResult.ERROR
+            }
+            personRemovalResult.value = result.takeUnless { it == PersonRemovalResult.REMOVED }
+        }
+    }
+
+    fun clearPersonRemovalResult() {
+        personRemovalResult.value = null
+    }
+
     fun registerPayment(amount: Double, currency: String, fromUid: String, toUid: String) {
         viewModelScope.launch {
             try {
@@ -188,7 +288,15 @@ class GroupDetailViewModel(private val groupId: String) : ViewModel() {
             try {
                 GroupRepository.deleteEntry(groupId, entryId)
             } catch (_: Exception) {
+                deletionError.value = true
             }
+        }
+    }
+
+    fun restoreEntry(entry: Entry) {
+        viewModelScope.launch {
+            try { GroupRepository.restoreEntry(groupId, entry) }
+            catch (_: Exception) { deletionError.value = true }
         }
     }
 }

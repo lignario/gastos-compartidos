@@ -103,11 +103,12 @@ private fun NoteCard(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = { if (!note.moderationHidden) onClick() }, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    note.title.ifBlank { stringResource(R.string.untitled) },
+                    if (note.moderationHidden) stringResource(R.string.moderated_content_hidden)
+                    else note.title.ifBlank { stringResource(R.string.untitled) },
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -128,7 +129,7 @@ private fun NoteCard(
                     )
                 }
             }
-            if (note.content.isNotBlank()) {
+            if (!note.moderationHidden && note.content.isNotBlank()) {
                 Text(
                     note.content,
                     style = MaterialTheme.typography.bodyMedium,

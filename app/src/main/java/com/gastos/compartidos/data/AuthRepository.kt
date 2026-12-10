@@ -7,21 +7,61 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.userProfileChangeRequest
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 
 object AuthRepository {
+
+    const val COMMUNITY_RULES_VERSION = "1"
 
     private val auth: FirebaseAuth get() = FirebaseAuth.getInstance()
     private val db: FirebaseFirestore get() = FirebaseFirestore.getInstance()
 
     val currentUser: FirebaseUser? get() = auth.currentUser
 
+    suspend fun hasAcceptedCommunityRules(uid: String): Boolean {
+        val user = db.collection("users").document(uid)
+        return try {
+            user.get(Source.SERVER).await().getString("communityRulesVersion") == COMMUNITY_RULES_VERSION
+        } catch (serverError: Exception) {
+            // An already-accepted user can keep using cached data while temporarily offline.
+            // Never infer acceptance from a missing or outdated cached document.
+            val acceptedInCache = try {
+                user.get(Source.CACHE).await().getString("communityRulesVersion") == COMMUNITY_RULES_VERSION
+            } catch (_: Exception) {
+                false
+            }
+            if (acceptedInCache) true else throw serverError
+        }
+    }
+
+    suspend fun acceptCommunityRules(uid: String) {
+        db.collection("users").document(uid).set(
+            mapOf(
+                "communityRulesVersion" to COMMUNITY_RULES_VERSION,
+                "communityRulesAcceptedAt" to Timestamp.now(),
+            ),
+            SetOptions.merge(),
+        ).await()
+    }
+
     suspend fun signIn(email: String, password: String) {
         auth.signInWithEmailAndPassword(email.trim(), password).await()
+    }
+
+    suspend fun sendPasswordResetEmail(email: String) {
+        auth.useAppLanguage()
+        try {
+            auth.sendPasswordResetEmail(email.trim()).await()
+        } catch (_: FirebaseAuthInvalidUserException) {
+            // Do not disclose whether this address belongs to an account.
+        }
     }
 
     suspend fun register(name: String, email: String, password: String) {

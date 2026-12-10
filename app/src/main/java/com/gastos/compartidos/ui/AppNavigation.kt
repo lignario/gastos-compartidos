@@ -2,10 +2,22 @@ package com.gastos.compartidos.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.DialogProperties
+import com.gastos.compartidos.R
+import com.gastos.compartidos.data.AuthRepository
+import com.gastos.compartidos.ui.common.CommunityGuidelinesDialog
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -18,6 +30,7 @@ import com.gastos.compartidos.ui.groupdetail.GroupDetailScreen
 import com.gastos.compartidos.ui.groups.GroupListScreen
 import com.gastos.compartidos.ui.join.JoinGroupScreen
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.launch
 
 object Routes {
     const val AUTH = "auth"
@@ -38,11 +51,33 @@ fun AppNavigation() {
     val navController = rememberNavController()
     val auth = remember { FirebaseAuth.getInstance() }
     var loggedIn by remember { mutableStateOf(auth.currentUser != null) }
+    var userId by remember { mutableStateOf(auth.currentUser?.uid) }
+    var communityRulesAccepted by remember { mutableStateOf<Boolean?>(null) }
+    var communityRulesSaving by remember { mutableStateOf(false) }
+    var communityRulesError by remember { mutableStateOf<String?>(null) }
+    var communityRulesCheckAttempt by remember { mutableIntStateOf(0) }
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { loggedIn = it.currentUser != null }
+        val listener = FirebaseAuth.AuthStateListener {
+            loggedIn = it.currentUser != null
+            userId = it.currentUser?.uid
+            communityRulesAccepted = null
+            communityRulesError = null
+        }
         auth.addAuthStateListener(listener)
         onDispose { auth.removeAuthStateListener(listener) }
+    }
+
+    LaunchedEffect(userId, communityRulesCheckAttempt) {
+        val uid = userId ?: return@LaunchedEffect
+        communityRulesAccepted = try {
+            AuthRepository.hasAcceptedCommunityRules(uid)
+        } catch (_: Exception) {
+            communityRulesError = context.getString(R.string.community_rules_check_failed)
+            false
+        }
     }
 
     NavHost(
@@ -126,5 +161,48 @@ fun AppNavigation() {
                 onDone = { navController.popBackStack() },
             )
         }
+    }
+
+    if (loggedIn && userId != null && communityRulesAccepted == null) {
+        AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.community_rules_loading)) },
+            text = { CircularProgressIndicator() },
+            confirmButton = {},
+        )
+    } else if (loggedIn && userId != null && communityRulesAccepted == false) {
+        CommunityGuidelinesDialog(
+            saving = communityRulesSaving,
+            error = communityRulesError,
+            onAccept = {
+                val uid = userId
+                if (uid != null) {
+                    communityRulesSaving = true
+                    communityRulesError = null
+                    coroutineScope.launch {
+                        try {
+                            AuthRepository.acceptCommunityRules(uid)
+                            communityRulesAccepted = true
+                        } catch (_: Exception) {
+                            communityRulesError = context.getString(R.string.community_rules_save_failed)
+                        } finally {
+                            communityRulesSaving = false
+                        }
+                    }
+                }
+            },
+            onRetry = {
+                communityRulesError = null
+                communityRulesAccepted = null
+                communityRulesCheckAttempt++
+            },
+            onDecline = {
+                AuthRepository.signOut()
+                navController.navigate(Routes.AUTH) {
+                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                }
+            },
+        )
     }
 }

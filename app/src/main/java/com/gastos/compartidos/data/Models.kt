@@ -28,9 +28,18 @@ data class Group(
     val memberClaims: Map<String, String> = emptyMap(),
     /** uids con cuenta vinculada, duplicado para consultar con array-contains */
     val memberIds: List<String> = emptyList(),
+    /** Creador/moderador principal. En grupos antiguos se infiere del primer miembro original. */
+    val creatorUid: String = "",
+    /** Cuentas bloqueadas en este grupo; se conserva su identidad e historial. */
+    val blockedUserIds: List<String> = emptyList(),
+    /** Personas sin cuenta bloqueadas para que no puedan reclamar esa identidad. */
+    val blockedMemberIds: List<String> = emptyList(),
     val defaultCurrency: String = "UYU",
     val createdAt: Timestamp? = null,
 ) {
+    fun isAdmin(uid: String): Boolean =
+        uid.isNotBlank() && uid == creatorUid.ifBlank { memberIds.firstOrNull().orEmpty() }
+
     /** memberId de la persona reclamada por este uid, si existe. */
     fun memberIdOf(uid: String): String? =
         memberClaims.entries.firstOrNull { it.value == uid }?.key
@@ -75,6 +84,8 @@ data class Entry(
     /** memberId de quien recibe el dinero (solo PAYMENT) */
     val paidTo: String = "",
     val createdAt: Timestamp? = null,
+    /** Oculta el texto por moderación, pero conserva el importe en el historial y los saldos. */
+    val moderationHidden: Boolean = false,
 ) {
     /** Cuánto le corresponde pagar al participante [memberId] de este gasto. */
     fun shareOf(memberId: String): Double {
@@ -136,6 +147,7 @@ data class HouseTask(
     val recurDays: Long = 0,
     /** próxima vez que toca hacerla (solo recurrentes activas) */
     val nextDue: Timestamp? = null,
+    val moderationHidden: Boolean = false,
 )
 
 /** Opciones de repetición ofrecidas en el selector de tareas. */
@@ -162,6 +174,30 @@ data class Note(
     val createdBy: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null,
+    val moderationHidden: Boolean = false,
+)
+
+object ReportStatus {
+    const val OPEN = "OPEN"
+    const val ACTIONED = "ACTIONED"
+    const val DISMISSED = "DISMISSED"
+}
+
+/** Denuncia privada para que el creador del grupo revise contenido o una persona. */
+data class ModerationReport(
+    val id: String = "",
+    val reporterMemberId: String = "",
+    /** entries, notes, tasks o members */
+    val targetCollection: String = "",
+    val targetId: String = "",
+    val targetMemberId: String = "",
+    val targetLabel: String = "",
+    val reason: String = "",
+    val details: String = "",
+    val status: String = ReportStatus.OPEN,
+    val resolution: String = "",
+    val createdAt: Timestamp? = null,
+    val resolvedAt: Timestamp? = null,
 )
 
 /** Monedas ofrecidas en el selector (UYU primero por defecto). */

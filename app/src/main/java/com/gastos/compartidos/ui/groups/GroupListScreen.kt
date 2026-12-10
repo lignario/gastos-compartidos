@@ -58,6 +58,7 @@ import com.gastos.compartidos.R
 import com.gastos.compartidos.data.AuthRepository
 import com.gastos.compartidos.data.Group
 import com.gastos.compartidos.data.GroupType
+import com.gastos.compartidos.ui.common.CommunityGuidelinesDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +78,7 @@ fun GroupListScreen(
     var groupToRename by rememberSaveable { mutableStateOf<String?>(null) }
     var groupToDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var showLanguages by rememberSaveable { mutableStateOf(false) }
+    var showCommunityRules by rememberSaveable { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
     var showDeletion by rememberSaveable { mutableStateOf(false) }
 
@@ -134,6 +136,10 @@ fun GroupListScreen(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.support)) },
                                 onClick = { showAccount = false; uriHandler.openUri("https://lignario.github.io/delete-account/") },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.community_rules_title)) },
+                                onClick = { showAccount = false; showCommunityRules = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.delete_account)) },
@@ -277,6 +283,9 @@ fun GroupListScreen(
     }
 
     if (showDeletion) AccountDeletionDialog(onDismiss = { showDeletion = false })
+    if (showCommunityRules) {
+        CommunityGuidelinesDialog(readOnly = true, onClose = { showCommunityRules = false })
+    }
 
     if (showCreate) {
         if (isActivities || isNotes) {
@@ -334,14 +343,16 @@ fun GroupListScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.rename)) }
-                    TextButton(
-                        onClick = {
-                            groupToDelete = id
-                            groupOptions = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                    if (current?.let { group -> AuthRepository.currentUser?.uid?.let(group::isAdmin) } == true) {
+                        TextButton(
+                            onClick = {
+                                groupToDelete = id
+                                groupOptions = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             },

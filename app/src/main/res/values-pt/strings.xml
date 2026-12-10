@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="show_password">Mostrar senha</string>
+    <string name="hide_password">Ocultar senha</string>
+    <string name="undo">Desfazer</string>
+    <string name="entry_deleted">Lançamento excluído</string>
+    <string name="task_deleted">Atividade excluída</string>
+    <string name="note_deleted">Nota excluída</string>
+    <string name="deletion_failed">Não foi possível excluir ou restaurar o item. Verifique a conexão e tente novamente.</string>
     <string name="app_name">Despesas Compartilhadas</string><string name="back">Voltar</string><string name="save">Salvar</string><string name="cancel">Cancelar</string><string name="close">Fechar</string><string name="delete">Excluir</string><string name="edit">Editar</string><string name="rename">Renomear</string><string name="add">Adicionar</string><string name="accept">OK</string><string name="create">Criar</string><string name="join">Entrar</string><string name="register">Registrar</string><string name="name">Nome</string><string name="amount">Valor</string><string name="currency">Moeda</string><string name="language">Idioma</string><string name="language_spanish">Español</string><string name="language_english">English</string><string name="language_portuguese">Português</string><string name="change_language">Alterar idioma</string><string name="version_format">versão %1$s</string>
     <string name="expenses">Despesas</string><string name="activities">Atividades</string><string name="notes">Notas</string><string name="balances">Saldos</string><string name="totals">Totais</string><string name="my_groups">Meus grupos</string><string name="sign_out">Sair</string><string name="new_group">Novo grupo</string><string name="new_agenda">Nova agenda</string><string name="new_notebook">Novo bloco</string><string name="no_groups">Você ainda não tem grupos</string><string name="no_agendas">Você ainda não tem agendas de atividades</string><string name="no_notebooks">Você ainda não tem blocos de notas</string><string name="create_or_join">Crie um ou entre com um código</string><string name="create_agenda_or_join">Crie uma (ex.: “Tarefas de casa”) ou entre com um código</string><string name="create_notebook_or_join">Crie um (ex.: “Notas de casa”) ou entre com um código</string><string name="join_with_code">Entrar com um código</string><string name="new_expense_group">Novo grupo de despesas</string><string name="group_name_hint">Nome (ex.: Viagem a Roma)</string><string name="main_currency">Moeda principal</string><string name="new_notes_notebook">Novo bloco de notas</string><string name="agenda_name_hint">Nome (ex.: Tarefas de casa)</string><string name="notebook_name_hint">Nome (ex.: Notas de casa)</string><string name="additional_people_hint">Outras pessoas (separadas por vírgula)</string><string name="creator_included_hint">Você é incluído automaticamente. Depois, pode convidar os demais com o botão de compartilhar.</string><string name="invitation_code">Código de convite</string><string name="delete_group_title">Excluir “%1$s”</string><string name="delete_group_message">O grupo e todos os seus dados serão excluídos para todos os membros. Esta ação não pode ser desfeita. Continuar?</string>
     <plurals name="people_count"><item quantity="one">%1$d pessoa</item><item quantity="many">%1$d pessoas</item><item quantity="other">%1$d pessoas</item></plurals><string name="group_kind_agenda">%1$s · agenda</string><string name="group_kind_notes">%1$s · notas</string><string name="group_kind_expenses">%1$s · %2$s</string>
@@ -21,4 +28,60 @@
     <string name="support">Ajuda e contato</string>
     <string name="deletion_subject">Excluir conta do Gastos Compartidos</string>
     <string name="deletion_email_body">Solicito excluir minha conta e os dados pessoais associados no Gastos Compartidos.\nE-mail da conta: %1$s\nIdentificador: %2$s\nPor favor, confirmem o procedimento.</string>
+    <string name="community_rules_title">Regras da comunidade</string>
+    <string name="community_rules_loading">Verificando as regras da comunidade…</string>
+    <string name="community_rules_intro">Antes de compartilhar conteúdo, aceite estas regras para usar Despesas Compartilhadas.</string>
+    <string name="community_rules_prohibited">Não publique conteúdo ilegal, ameaças, assédio, ódio ou discriminação, conteúdo sexual, dados privados de outras pessoas ou material que viole direitos ou as políticas do Google Play.</string>
+    <string name="community_rules_moderation">Você pode denunciar despesas, notas, atividades ou pessoas dentro de um grupo. O criador do grupo revisa as denúncias e pode ocultar o texto denunciado ou bloquear alguém naquele grupo. Os valores e o histórico das despesas são preservados; bloquear alguém não apaga os dados anteriores. Os bloqueios podem ser revertidos na tela de moderação.</string>
+    <string name="community_rules_privacy">As denúncias são armazenadas no Firebase e só podem ser consultadas pelo criador do grupo. Consulte também a Política de privacidade.</string>
+    <string name="community_rules_checkbox">Li e aceito as regras da comunidade.</string>
+    <string name="community_rules_accept">Aceitar e continuar</string>
+    <string name="community_rules_decline">Recusar e sair</string>
+    <string name="community_rules_retry">Tentar conexão novamente</string>
+    <string name="community_rules_check_failed">Não foi possível verificar as regras. Confira sua conexão e tente novamente.</string>
+    <string name="community_rules_save_failed">Não foi possível salvar sua aceitação. Confira sua conexão e tente novamente.</string>
+    <string name="report_title">Denunciar</string>
+    <string name="report_choose_target">O que você quer denunciar?</string>
+    <string name="report_no_targets">Ainda não há conteúdo ou outra pessoa neste grupo para denunciar.</string>
+    <string name="report_details_optional">Detalhes (opcional)</string>
+    <string name="report_admin_notice">A denúncia ficará visível somente para o criador do grupo, que irá analisá-la.</string>
+    <string name="report_send">Enviar denúncia</string>
+    <string name="report_reason_inappropriate">Conteúdo inadequado</string>
+    <string name="report_reason_harassment">Assédio ou comportamento abusivo</string>
+    <string name="report_reason_personal_info">Dados privados ou pessoais</string>
+    <string name="report_reason_other">Outro motivo</string>
+    <string name="report_target_expense">Despesa: %1$s</string>
+    <string name="report_target_payment">Pagamento: %1$s → %2$s</string>
+    <string name="report_target_note">Nota: %1$s</string>
+    <string name="report_target_activity">Atividade: %1$s</string>
+    <string name="report_target_member">Pessoa: %1$s</string>
+    <string name="moderation_title">Moderação</string>
+    <string name="moderation_no_reports">Não há denúncias pendentes.</string>
+    <string name="reported_by">Denunciado por %1$s</string>
+    <string name="hide_reported_content">Ocultar texto</string>
+    <string name="dismiss_report">Ignorar</string>
+    <string name="moderated_content_hidden">Texto ocultado pela moderação</string>
+    <string name="block_member">Bloquear pessoa</string>
+    <string name="block_member_confirmation">%1$s perderá o acesso a este grupo. O histórico será mantido, e você poderá desbloqueá-lo depois.</string>
+    <string name="blocked_members_title">Pessoas bloqueadas</string>
+    <string name="unblock_member">Desbloquear</string>
+    <string name="unblock_member_confirmation">Desbloquear %1$s e restaurar o acesso ao grupo?</string>
+    <string name="moderation_error_title">Não foi possível concluir a ação</string>
+    <string name="remove_person">Remover pessoa</string>
+    <string name="remove_person_confirmation">Remover %1$s deste grupo? Isso só é permitido se não houver despesas, atividades, notas ou denúncias vinculadas. Esta ação não pode ser desfeita.</string>
+    <string name="remove_person_error_title">Não foi possível remover a pessoa</string>
+    <string name="remove_person_has_history">Esta pessoa tem registros vinculados. Para preservar o histórico, ela não pode ser removida.</string>
+    <string name="remove_person_linked_account">Esta pessoa já está vinculada a uma conta e não pode ser removida aqui.</string>
+    <string name="remove_person_not_admin">Somente o criador do grupo pode remover pessoas.</string>
+    <string name="remove_person_not_found">Esta pessoa não está mais no grupo.</string>
+    <string name="remove_person_failed">Não foi possível verificar ou remover esta pessoa. Confira a conexão e tente novamente.</string>
+    <string name="guest_people_hint_all">Pessoas sem conta poderão escolher seu nome ao entrar com o código do grupo.</string>
+    <string name="forgot_password">Esqueceu sua senha?</string>
+    <string name="password_reset_title">Redefinir senha</string>
+    <string name="password_reset_instructions">Digite o e-mail da sua conta. Se ela tiver uma senha, você receberá um link para criar uma nova.</string>
+    <string name="password_reset_invalid_email">Digite um endereço de e-mail válido.</string>
+    <string name="password_reset_send">Enviar link</string>
+    <string name="password_reset_sent">Se existir uma conta com senha para esse e-mail, você receberá um link. Verifique também a pasta de spam.</string>
+    <string name="password_reset_failed">Não foi possível solicitar o link. Verifique sua conexão e tente novamente.</string>
+    <string name="more_options">Mais opções</string>
 </resources>

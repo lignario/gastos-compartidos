@@ -210,7 +210,7 @@ private fun DueTaskCard(
     onEdit: () -> Unit,
 ) {
     Card(
-        onClick = onEdit,
+        onClick = { if (!task.moderationHidden) onEdit() },
         colors = CardDefaults.cardColors(
             containerColor = if (overdue) MaterialTheme.colorScheme.errorContainer
             else MaterialTheme.colorScheme.surfaceVariant,
@@ -222,7 +222,10 @@ private fun DueTaskCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(task.title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (task.moderationHidden) stringResource(R.string.moderated_content_hidden) else task.title,
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 task.nextDue?.toDate()?.let {
                     Text(
                         if (overdue) stringResource(R.string.was_due_on, formatDay(it))
@@ -259,14 +262,17 @@ private fun HistoryTaskCard(
     onDelete: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    Card(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = { if (!task.moderationHidden) onEdit() }, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(task.title, style = MaterialTheme.typography.titleSmall)
-                if (task.notes.isNotBlank()) {
+                Text(
+                    if (task.moderationHidden) stringResource(R.string.moderated_content_hidden) else task.title,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (!task.moderationHidden && task.notes.isNotBlank()) {
                     Text(task.notes, style = MaterialTheme.typography.bodySmall)
                 }
                 val recurrenceText = if (task.recurDays > 0) {

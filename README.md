@@ -12,7 +12,10 @@ al estilo Splitwise/Splid.
 - **Personas sin cuenta** (estilo Splid): agrega gente al grupo solo con su
   nombre. Cuando esa persona entre con el código, elige "Soy X" y su cuenta
   queda vinculada a esa persona (heredando sus gastos), o entra como alguien nuevo.
-- **Gastos** con división a partes iguales entre los participantes que elijas.
+- **Gastos** con reparto por partes iguales, montos o porcentajes entre los participantes que elijas.
+- **Actividades y notas compartidas** para coordinar tareas y guardar información dentro de cada grupo.
+- **Acceso** con recuperación por correo y opción para mostrar u ocultar la contraseña.
+- **Deshacer borrados** de gastos, actividades y notas desde el aviso que aparece después de borrarlos.
 - **Multimoneda**: cada gasto tiene su moneda; las pestañas **Saldos** y
   **Totales** pueden traer la cotización del día y unificar los importes en la
   moneda principal del grupo.
@@ -26,8 +29,7 @@ al estilo Splitwise/Splid.
 
 ## Puesta en marcha
 
-Para la preparación de la versión 2.5 de Google Play, firma de producción,
-migración y pendientes de publicación, ver [PLAY_STORE.md](PLAY_STORE.md).
+El código corresponde a la versión **2.8 (18)**, disponible en la prueba cerrada de Google Play.
 
 ### 1. Crear el proyecto de Firebase (imprescindible)
 
@@ -84,12 +86,25 @@ El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 ```
 users/{uid}: { name, email }
 groups/{groupId}: {
-  name, inviteCode, defaultCurrency, createdAt,
+  name, inviteCode, defaultCurrency, createdAt, creatorUid,
   memberNames:  { memberId: nombre },   // personas (con o sin cuenta)
   memberClaims: { memberId: uid },      // personas vinculadas a una cuenta
   memberIds:    [uid],                  // cuentas vinculadas (para consultas)
+  blockedUserIds:   [uid],              // cuentas sin acceso al grupo
+  blockedMemberIds: [memberId],          // personas bloqueadas
 }
 groups/{groupId}/entries/{entryId}:    // paidBy/participants/paidTo son memberIds
-  EXPENSE: { type, description, amount, currency, paidBy, participants, createdAt }
+  EXPENSE: { type, description, amount, currency, paidBy, participants, createdAt, moderationHidden }
   PAYMENT: { type, amount, currency, paidBy, paidTo, createdAt }
+groups/{groupId}/notes/{noteId}: { content, moderationHidden, ... }
+groups/{groupId}/tasks/{taskId}: { title, notes, moderationHidden, ... }
+groups/{groupId}/reports/{reportId}: { targetType, targetId, reason, details, status, ... }
+users/{uid}: { name, email, communityRulesVersion, communityRulesAcceptedAt }
 ```
+
+Los grupos nuevos guardan `creatorUid`; en grupos anteriores, el primer `memberIds`
+se usa como creador hasta verificar los datos existentes. Los reportes son privados
+para el creador. Ocultar contenido no elimina movimientos ni cambia los cálculos
+financieros. Las reglas de Firestore exigen aceptar las normas antes de guardar
+contenido compartido; ver [PLAY_STORE.md](PLAY_STORE.md) para el estado de despliegue
+y los pendientes antes de publicar.

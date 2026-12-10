@@ -2,12 +2,27 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function acceptedCommunityRules() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+          .get('communityRulesVersion', '') == '1';
+    }
     function member(data) {
       return signedIn() && request.auth.uid in data.memberIds;
     }
+    function blocked(data, uid) {
+      return uid in data.get('blockedUserIds', []);
+    }
+    function groupCreator(data) {
+      // Groups created before creatorUid existed keep their original first member as admin.
+      return signedIn()
+        && request.auth.uid == data.get('creatorUid', data.memberIds[0]);
+    }
     function invitationAccess(groupId, data) {
       let access = get(/databases/$(database)/documents/users/$(request.auth.uid)/groupAccess/$(groupId));
-      return signedIn() && access.data.code == data.inviteCode;
+      return signedIn()
+        && !blocked(data, request.auth.uid)
+        && access.data.code == data.inviteCode;
     }
     match /users/{userId} {
       allow read, write: if signedIn() && request.auth.uid == userId;
@@ -16,14 +31,15 @@ service cloud.firestore {
         allow create, update: if signedIn() && request.auth.uid == userId
           && request.resource.data.keys().hasOnly(['code'])
           && request.resource.data.code is string
-          && get(/databases/$(database)/documents/groups/$(groupId)).data.inviteCode == request.resource.data.code;
+          && get(/databases/$(database)/documents/groups/$(groupId)).data.inviteCode == request.resource.data.code
+          && !blocked(get(/databases/$(database)/documents/groups/$(groupId)).data, userId);
       }
     }
     // Exact-code lookup only: authenticated users cannot enumerate invitations.
     match /invitations/{code} {
       allow get: if signedIn();
       allow list: if false;
-      allow create: if signedIn()
+      allow create: if signedIn() && acceptedCommunityRules()
         && request.resource.data.keys().hasOnly(['groupId'])
         && request.resource.data.groupId is string
         && member(getAfter(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data)
@@ -31,16 +47,18 @@ service cloud.firestore {
       allow update: if signedIn() && request.resource.data == resource.data
         && member(get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data);
       allow delete: if signedIn()
-        && member(get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data);
+        && groupCreator(get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data);
     }
     match /groups/{groupId} {
       function validJoin() {
         let before = resource.data;
         let after = request.resource.data;
         let id = after.lastJoinedMemberId;
-        return invitationAccess(groupId, before)
+        return acceptedCommunityRules()
+          && invitationAccess(groupId, before)
           && !(request.auth.uid in before.memberIds)
           && id is string
+          && !(id in before.get('blockedMemberIds', []))
           && !(id in before.memberClaims)
           && after.diff(before).affectedKeys().hasOnly(['memberIds', 'memberClaims', 'memberNames', 'lastJoinedMemberId'])
           && after.memberIds is list
@@ -55,8 +73,42 @@ service cloud.firestore {
           && after.memberNames[id].size() <= 100
           && (!(id in before.memberNames) || after.memberNames[id] == before.memberNames[id]);
       }
-      allow create: if signedIn()
+      function adminBlockUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let adminUid = before.get('creatorUid', before.memberIds[0]);
+        return groupCreator(before)
+          && after.diff(before).affectedKeys().hasOnly(['blockedUserIds', 'blockedMemberIds', 'memberIds'])
+          && after.blockedUserIds is list
+          && after.blockedMemberIds is list
+          && after.memberIds is list
+          && !after.memberIds.hasAny(after.blockedUserIds)
+          && adminUid in after.memberIds
+          && (
+            (after.blockedUserIds.hasAll(before.get('blockedUserIds', []))
+              && after.blockedMemberIds.hasAll(before.get('blockedMemberIds', []))
+              && before.memberIds.hasAll(after.memberIds))
+            || (before.get('blockedUserIds', []).hasAll(after.blockedUserIds)
+              && before.get('blockedMemberIds', []).hasAll(after.blockedMemberIds)
+              && after.memberIds.hasAll(before.memberIds))
+          );
+      }
+      function adminRemoveGuest() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let namesDiff = after.memberNames.diff(before.memberNames);
+        let removed = namesDiff.removedKeys();
+        return groupCreator(before)
+          && acceptedCommunityRules()
+          && after.diff(before).affectedKeys().hasOnly(['memberNames'])
+          && removed.size() == 1
+          && namesDiff.affectedKeys() == removed
+          && after.memberNames.keys().hasAll(before.get('memberClaims', {}).keys())
+          && !removed.hasAny(before.get('blockedMemberIds', []));
+      }
+      allow create: if signedIn() && acceptedCommunityRules()
         && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.creatorUid == request.auth.uid
         && request.resource.data.memberClaims is map
         && request.resource.data.memberClaims.size() == 1
         && request.resource.data.memberClaims.values() == [request.auth.uid]
@@ -71,10 +123,83 @@ service cloud.firestore {
         (member(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'defaultCurrency', 'memberNames'])
           && request.resource.data.memberNames.keys().hasAll(resource.data.memberNames.keys()))
+        || adminRemoveGuest()
+        || adminBlockUpdate()
         || validJoin());
-      allow delete: if member(resource.data);
+      allow delete: if groupCreator(resource.data);
+
+      match /reports/{reportId} {
+        function validReport() {
+          let data = request.resource.data;
+          let targetCollection = data.targetCollection;
+          let targetId = data.targetId;
+          let group = get(/databases/$(database)/documents/groups/$(groupId)).data;
+          return acceptedCommunityRules()
+            && member(group)
+            && data.keys().hasOnly([
+              'reporterMemberId', 'targetCollection', 'targetId',
+              'targetMemberId', 'targetLabel', 'reason', 'details', 'status',
+              'resolution', 'createdAt', 'resolvedAt'
+            ])
+            && data.keys().hasAll([
+              'reporterMemberId', 'targetCollection', 'targetId',
+              'targetMemberId', 'targetLabel', 'reason', 'details', 'status',
+              'resolution', 'createdAt', 'resolvedAt'
+            ])
+            && data.reporterMemberId is string
+            && data.reporterMemberId in group.memberClaims
+            && group.memberClaims[data.reporterMemberId] == request.auth.uid
+            && data.targetId is string
+            && data.targetLabel is string
+            && data.targetLabel.size() <= 200
+            && data.reason is string
+            && data.reason.size() > 0
+            && data.reason.size() <= 100
+            && data.details is string
+            && data.details.size() <= 500
+            && data.status == 'OPEN'
+            && data.resolution == ''
+            && data.createdAt == request.time
+            && data.resolvedAt == null
+            && (
+              (targetCollection == 'members'
+                && data.targetMemberId == targetId
+                && targetId in get(/databases/$(database)/documents/groups/$(groupId)).data.memberNames)
+              || (targetCollection in ['entries', 'notes', 'tasks']
+                && data.targetMemberId == ''
+                && exists(/databases/$(database)/documents/groups/$(groupId)/$(targetCollection)/$(targetId)))
+            );
+        }
+        allow create: if validReport();
+        allow get, list: if groupCreator(get(/databases/$(database)/documents/groups/$(groupId)).data);
+        allow update: if groupCreator(get(/databases/$(database)/documents/groups/$(groupId)).data)
+          && resource.data.status == 'OPEN'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolution', 'resolvedAt'])
+          && request.resource.data.status in ['ACTIONED', 'DISMISSED']
+          && request.resource.data.resolution in ['HIDDEN', 'BLOCKED', 'DISMISSED']
+          && request.resource.data.resolvedAt == request.time;
+        allow delete: if groupCreator(get(/databases/$(database)/documents/groups/$(groupId)).data);
+      }
+
       match /{collection}/{documentId} {
-        allow read, write: if collection in ['entries', 'tasks', 'notes']
+        function contentCollection() {
+          return collection in ['entries', 'tasks', 'notes'];
+        }
+        function contentUpdateAllowed() {
+          let group = get(/databases/$(database)/documents/groups/$(groupId)).data;
+          return member(group)
+            // During the 2.4 -> 2.6 transition, existing clients must still be
+            // able to edit ordinary shared content. Moderation remains gated.
+            && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['moderationHidden', 'moderatedBy', 'moderatedAt'])
+              || (groupCreator(group) && acceptedCommunityRules()));
+        }
+        allow read: if contentCollection()
+          && member(get(/databases/$(database)/documents/groups/$(groupId)).data);
+        allow create: if contentCollection()
+          && member(get(/databases/$(database)/documents/groups/$(groupId)).data);
+        allow update: if contentCollection() && contentUpdateAllowed();
+        allow delete: if contentCollection()
           && member(get(/databases/$(database)/documents/groups/$(groupId)).data);
       }
     }
