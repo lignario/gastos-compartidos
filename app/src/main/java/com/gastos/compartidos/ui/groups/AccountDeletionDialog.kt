@@ -18,6 +18,8 @@ import androidx.compose.ui.res.stringResource
 import com.gastos.compartidos.R
 import com.gastos.compartidos.data.AuthRepository
 
+private const val SUPPORT_EMAIL = "lmiogastoscompartidos@gmail.com"
+
 @Composable
 fun AccountDeletionDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -31,13 +33,13 @@ fun AccountDeletionDialog(onDismiss: () -> Unit) {
         text = {
             Column {
                 Text(stringResource(R.string.deletion_explanation))
-                SelectionContainer { Text("lmignario@gmail.com", color = MaterialTheme.colorScheme.primary) }
+                SelectionContainer { Text(SUPPORT_EMAIL, color = MaterialTheme.colorScheme.primary) }
                 if (failed) Text(stringResource(R.string.deletion_error), color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val uri = Uri.parse("mailto:lmignario@gmail.com?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
+                val uri = Uri.parse("mailto:$SUPPORT_EMAIL?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
                 failed = runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, uri)) }.isFailure
             }) { Text(stringResource(R.string.deletion_send)) }
         },

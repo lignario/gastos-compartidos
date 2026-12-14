@@ -1,6 +1,6 @@
 # Atender solicitudes de eliminación
 
-Contacto publicado y confirmado por el responsable: lmignario@gmail.com.
+Contacto publicado y confirmado por el responsable: lmiogastoscompartidos@gmail.com.
 La app y la web preparan un correo; el usuario debe enviarlo. No se crea una cola
 silenciosa en Firestore ni se afirma que abrir el correo haya eliminado la cuenta.
 

@@ -37,7 +37,7 @@ La compilación release requiere `.signing/signing.properties` y `.signing/uploa
 
 ## Privacidad y eliminación de cuenta
 
-Contacto de soporte confirmado: `lmignario@gmail.com`.
+Contacto de soporte confirmado: `lmiogastoscompartidos@gmail.com`.
 
 La app permite iniciar la solicitud desde el menú de cuenta y abrir un correo con el UID/correo autenticado. La web externa explica el mismo proceso. No se marca falsamente una solicitud como completada en Firestore: la apertura del correo no equivale a envío ni a eliminación. El responsable debe revisar el buzón, verificar titularidad y completar la eliminación de los datos asociados, incluida la cuenta de Firebase Auth. El objetivo publicado en la página es 30 días desde la verificación.
 
